@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useAppStore } from '../stores/appStore'
 
+const store = useAppStore()
+
+const searchKeyword = ref('')
+const showFilters = ref(false)
 const travelDays = ref<string[]>([])
 const travelMethods = ref<string[]>([])
 const categories = ref<string[]>([])
@@ -119,6 +124,10 @@ const destinations = ref([
   }
 ])
 
+const activeFiltersCount = computed(() => {
+  return categories.value.length + travelDays.value.length + travelMethods.value.length
+})
+
 const toggleFilter = (filterList: string[], value: string) => {
   const index = filterList.indexOf(value)
   if (index > -1) {
@@ -128,8 +137,24 @@ const toggleFilter = (filterList: string[], value: string) => {
   }
 }
 
+const clearFilters = () => {
+  categories.value = []
+  travelDays.value = []
+  travelMethods.value = []
+}
+
 const filteredDestinations = computed(() => {
   return destinations.value.filter(dest => {
+    if (searchKeyword.value) {
+      const keyword = searchKeyword.value.toLowerCase()
+      const matchName = dest.name.toLowerCase().includes(keyword)
+      const matchLocation = dest.location.toLowerCase().includes(keyword)
+      const matchDesc = dest.description.toLowerCase().includes(keyword)
+      if (!matchName && !matchLocation && !matchDesc) {
+        return false
+      }
+    }
+
     if (categories.value.length > 0 && !categories.value.includes(dest.category)) {
       return false
     }
@@ -153,54 +178,85 @@ const closeDetail = () => {
 
 <template>
   <div class="destinations-view">
-    <div class="search-box">
-      <input type="text" placeholder="搜索小众旅行地..." class="search-input" />
-      <button class="search-btn">🔍</button>
+    <div class="search-section">
+      <div class="search-box">
+        <span class="icon icon-search search-icon"></span>
+        <input 
+          v-model="searchKeyword" 
+          type="text" 
+          placeholder="搜索小众旅行地..." 
+          class="search-input" 
+        />
+        <button v-if="searchKeyword" class="clear-search-btn" @click="searchKeyword = ''">
+          <span class="icon icon-close"></span>
+        </button>
+      </div>
+      
+      <div class="filter-toggle">
+        <button class="toggle-btn" @click="showFilters = !showFilters">
+          <span class="icon icon-filter"></span>
+          筛选
+          <span v-if="activeFiltersCount > 0" class="filter-count">{{ activeFiltersCount }}</span>
+        </button>
+      </div>
     </div>
 
-    <div class="filters-section">
-      <div class="filter-group">
-        <label class="filter-label">目的地类型</label>
-        <div class="filter-options">
-          <button
-            v-for="cat in categoryOptions"
-            :key="cat.value"
-            class="filter-btn"
-            :class="{ active: categories.includes(cat.value) }"
-            @click="toggleFilter(categories, cat.value)"
-          >
-            {{ cat.label }}
-          </button>
+    <div v-if="showFilters" class="filters-section">
+      <div class="filters-header">
+        <span class="filters-title">筛选条件</span>
+        <button v-if="activeFiltersCount > 0" class="clear-btn" @click="clearFilters">
+          清除全部
+        </button>
+      </div>
+      
+      <div class="filter-row">
+        <div class="filter-group">
+          <label class="filter-label">目的地类型</label>
+          <div class="filter-options">
+            <button
+              v-for="cat in categoryOptions"
+              :key="cat.value"
+              class="filter-chip"
+              :class="{ active: categories.includes(cat.value) }"
+              @click="toggleFilter(categories, cat.value)"
+            >
+              {{ cat.label }}
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="filter-group">
-        <label class="filter-label">出行天数</label>
-        <div class="filter-options">
-          <button
-            v-for="day in dayOptions"
-            :key="day.value"
-            class="filter-btn"
-            :class="{ active: travelDays.includes(day.value) }"
-            @click="toggleFilter(travelDays, day.value)"
-          >
-            {{ day.label }}
-          </button>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label class="filter-label">出行天数</label>
+          <div class="filter-options">
+            <button
+              v-for="day in dayOptions"
+              :key="day.value"
+              class="filter-chip"
+              :class="{ active: travelDays.includes(day.value) }"
+              @click="toggleFilter(travelDays, day.value)"
+            >
+              {{ day.label }}
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="filter-group">
-        <label class="filter-label">出行方式</label>
-        <div class="filter-options">
-          <button
-            v-for="method in methodOptions"
-            :key="method.value"
-            class="filter-btn"
-            :class="{ active: travelMethods.includes(method.value) }"
-            @click="toggleFilter(travelMethods, method.value)"
-          >
-            {{ method.label }}
-          </button>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label class="filter-label">出行方式</label>
+          <div class="filter-options">
+            <button
+              v-for="method in methodOptions"
+              :key="method.value"
+              class="filter-chip"
+              :class="{ active: travelMethods.includes(method.value) }"
+              @click="toggleFilter(travelMethods, method.value)"
+            >
+              {{ method.label }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -227,37 +283,35 @@ const closeDetail = () => {
           <p class="dest-desc">{{ dest.description }}</p>
           <div class="dest-meta">
             <div class="meta-item">
-              <span class="meta-icon">📍</span>
+              <span class="icon icon-location"></span>
               <span class="meta-text">{{ dest.location }}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-icon">🚗</span>
-              <span class="meta-text">{{ dest.transport }}</span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-icon">📅</span>
+              <span class="icon icon-calendar"></span>
               <span class="meta-text">最佳时间：{{ dest.bestTime }}</span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-icon">🎫</span>
-              <span class="meta-text">门票：{{ dest.ticket }}</span>
             </div>
           </div>
           <div class="dest-footer">
             <div class="dest-rating">
-              <span class="rating-star">⭐</span>
+              <span class="icon icon-star star-active"></span>
               <span class="rating-score">{{ dest.rating }}</span>
               <span class="rating-count">({{ dest.reviews }}条评价)</span>
             </div>
-            <button class="view-detail-btn">查看详情</button>
+            <span class="dest-ticket">{{ dest.ticket }}</span>
           </div>
         </div>
       </div>
     </div>
 
+    <div v-if="filteredDestinations.length === 0" class="empty-state">
+      <span class="icon icon-search empty-icon"></span>
+      <p class="empty-text">没有找到符合条件的旅行地</p>
+      <button class="reset-btn" @click="clearFilters; searchKeyword = ''">清除筛选条件</button>
+    </div>
+
     <div v-if="selectedDestination !== null" class="detail-modal" @click="closeDetail">
       <div class="detail-content" @click.stop>
-        <button class="close-btn" @click="closeDetail">✕</button>
+        <button class="close-btn" @click="closeDetail"><span class="icon icon-close"></span></button>
         <div class="detail-header">
           <h2>{{ destinations.find(d => d.id === selectedDestination)?.name }}</h2>
           <div class="detail-category">
@@ -273,27 +327,27 @@ const closeDetail = () => {
           <p>{{ destinations.find(d => d.id === selectedDestination)?.description }}</p>
           
           <div class="detail-section">
-            <h4>📍 位置</h4>
+            <h4><span class="icon icon-location"></span> 位置</h4>
             <p>{{ destinations.find(d => d.id === selectedDestination)?.location }}</p>
           </div>
 
           <div class="detail-section">
-            <h4>🚗 交通方式</h4>
+            <h4><span class="icon icon-map"></span> 交通方式</h4>
             <p>{{ destinations.find(d => d.id === selectedDestination)?.transport }}</p>
           </div>
 
           <div class="detail-section">
-            <h4>📅 最佳打卡时间</h4>
+            <h4><span class="icon icon-calendar"></span> 最佳打卡时间</h4>
             <p>{{ destinations.find(d => d.id === selectedDestination)?.bestTime }}</p>
           </div>
 
           <div class="detail-section">
-            <h4>🎫 门票信息</h4>
+            <h4><span class="icon icon-ticket"></span> 门票信息</h4>
             <p>{{ destinations.find(d => d.id === selectedDestination)?.ticket }}</p>
           </div>
 
           <div class="detail-section">
-            <h4>⭐ 用户评价</h4>
+            <h4><span class="icon icon-star star-active"></span> 用户评价</h4>
             <div class="rating-display">
               <span class="rating-score">{{ destinations.find(d => d.id === selectedDestination)?.rating }}</span>
               <span class="rating-count">共 {{ destinations.find(d => d.id === selectedDestination)?.reviews }} 条评价</span>
@@ -311,55 +365,157 @@ const closeDetail = () => {
   padding-bottom: 80px;
 }
 
-.search-box {
+.search-section {
   display: flex;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.search-box {
+  flex: 1;
+  min-width: 200px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 16px;
+  font-size: 16px;
+  color: #999;
+  z-index: 1;
 }
 
 .search-input {
-  flex: 1;
-  padding: 12px 16px;
+  width: 100%;
+  padding: 12px 16px 12px 44px;
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: 12px;
   font-size: 14px;
   outline: none;
-  transition: border-color 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  background: white;
 }
 
 .search-input:focus {
   border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
-.search-btn {
-  padding: 12px 20px;
-  background: #3b82f6;
+.clear-search-btn {
+  position: absolute;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   border: none;
-  border-radius: 8px;
-  color: white;
+  background: #f0f0f0;
+  color: #999;
   cursor: pointer;
-  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transition: background 0.2s ease;
 }
 
-.search-btn:hover {
-  background: #2563eb;
+.clear-search-btn:hover {
+  background: #e0e0e0;
+}
+
+.filter-toggle {
+  display: flex;
+  align-items: center;
+}
+
+.toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 20px;
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  background: white;
+  color: #666;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.toggle-btn:hover {
+  border-color: #3b82f6;
+  color: #3b82f6;
+}
+
+.filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #3b82f6;
+  color: white;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .filters-section {
-  margin-bottom: 24px;
+  background: white;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.filters-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.filters-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.clear-btn {
+  font-size: 13px;
+  color: #999;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.clear-btn:hover {
+  color: #3b82f6;
+}
+
+.filter-row {
+  margin-bottom: 12px;
+}
+
+.filter-row:last-child {
+  margin-bottom: 0;
 }
 
 .filter-group {
-  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .filter-label {
-  display: block;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  color: #333;
-  margin-bottom: 8px;
+  color: #666;
 }
 
 .filter-options {
@@ -368,23 +524,24 @@ const closeDetail = () => {
   gap: 8px;
 }
 
-.filter-btn {
-  padding: 8px 16px;
+.filter-chip {
+  padding: 6px 14px;
   border: 1px solid #e0e0e0;
   border-radius: 20px;
-  background: white;
+  background: #fafafa;
   color: #666;
   font-size: 13px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
-.filter-btn:hover {
+.filter-chip:hover {
   border-color: #3b82f6;
   color: #3b82f6;
+  background: #eff6ff;
 }
 
-.filter-btn.active {
+.filter-chip.active {
   background: #3b82f6;
   border-color: #3b82f6;
   color: white;
@@ -423,7 +580,7 @@ const closeDetail = () => {
 
 .dest-image {
   position: relative;
-  height: 200px;
+  height: 180px;
 }
 
 .dest-image img {
@@ -460,13 +617,18 @@ const closeDetail = () => {
   color: #666;
   line-height: 1.5;
   margin: 0 0 12px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .dest-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .meta-item {
@@ -474,27 +636,21 @@ const closeDetail = () => {
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  color: #666;
-}
-
-.meta-icon {
-  font-size: 14px;
+  color: #999;
 }
 
 .dest-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
 }
 
 .dest-rating {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.rating-star {
-  color: #fbbf24;
 }
 
 .rating-score {
@@ -508,18 +664,43 @@ const closeDetail = () => {
   color: #999;
 }
 
-.view-detail-btn {
-  padding: 8px 16px;
-  background: #3b82f6;
-  border: none;
-  border-radius: 6px;
-  color: white;
+.dest-ticket {
   font-size: 13px;
+  color: #666;
+  background: #f5f5f5;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+}
+
+.empty-icon {
+  font-size: 48px;
+  color: #d0d0d0;
+  margin-bottom: 16px;
+}
+
+.empty-text {
+  font-size: 14px;
+  color: #999;
+  margin: 0 0 16px 0;
+}
+
+.reset-btn {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 8px;
+  background: #3b82f6;
+  color: white;
+  font-size: 14px;
   cursor: pointer;
   transition: background 0.2s ease;
 }
 
-.view-detail-btn:hover {
+.reset-btn:hover {
   background: #2563eb;
 }
 
@@ -560,6 +741,9 @@ const closeDetail = () => {
   font-size: 16px;
   cursor: pointer;
   z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .detail-header {
@@ -609,6 +793,9 @@ const closeDetail = () => {
   font-weight: 600;
   color: #333;
   margin: 0 0 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .detail-section p {

@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useAppStore } from '../stores/appStore'
+
+const store = useAppStore()
 
 const featuredGuides = ref([
   {
@@ -9,7 +12,9 @@ const featuredGuides = ref([
     image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=ancient%20chinese%20town%20yunnan%20stone%20roads%20traditional%20architecture%20morning%20mist&image_size=square_hd',
     description: '探访云南那些未被商业化的古镇，感受真正的慢生活。',
     likes: 234,
-    comments: 56
+    comments: 56,
+    isLiked: false,
+    isFavorited: false
   },
   {
     id: 2,
@@ -18,7 +23,9 @@ const featuredGuides = ref([
     image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=secret%20island%20zhejiang%20blue%20sea%20white%20sand%20peaceful%20coastline&image_size=square_hd',
     description: '远离人群，在浙江的小众海岛上享受宁静假期。',
     likes: 189,
-    comments: 42
+    comments: 42,
+    isLiked: false,
+    isFavorited: false
   },
   {
     id: 3,
@@ -27,7 +34,9 @@ const featuredGuides = ref([
     image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=western%20sichuan%20trekking%20snow%20mountains%20pristine%20nature%20hiking%20trail&image_size=square_hd',
     description: '深入川西腹地，发现那些只有当地人才知道的徒步路线。',
     likes: 312,
-    comments: 78
+    comments: 78,
+    isLiked: false,
+    isFavorited: false
   }
 ])
 
@@ -40,7 +49,8 @@ const userShares = ref([
     image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=qushan%20island%20fishing%20village%20sunset%20sea%20peaceful%20scene&image_size=square_hd',
     location: '浙江衢山岛',
     time: '3小时前',
-    likes: 45
+    likes: 45,
+    isLiked: false
   },
   {
     id: 2,
@@ -50,7 +60,8 @@ const userShares = ref([
     image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=shaxi%20ancient%20town%20yunnan%20peaceful%20streets%20traditional%20chinese%20buildings&image_size=square_hd',
     location: '云南沙溪古镇',
     time: '6小时前',
-    likes: 78
+    likes: 78,
+    isLiked: false
   }
 ])
 
@@ -63,13 +74,36 @@ const showDetail = (id: number) => {
 const closeDetail = () => {
   selectedItem.value = null
 }
+
+const toggleGuideLike = (guideId: number) => {
+  const guide = featuredGuides.value.find(g => g.id === guideId)
+  if (guide) {
+    guide.isLiked = !guide.isLiked
+    guide.likes += guide.isLiked ? 1 : -1
+  }
+}
+
+const toggleGuideFavorite = (guideId: number) => {
+  const guide = featuredGuides.value.find(g => g.id === guideId)
+  if (guide) {
+    guide.isFavorited = !guide.isFavorited
+  }
+}
+
+const toggleShareLike = (shareId: number) => {
+  const share = userShares.value.find(s => s.id === shareId)
+  if (share) {
+    share.isLiked = !share.isLiked
+    share.likes += share.isLiked ? 1 : -1
+  }
+}
 </script>
 
 <template>
   <div class="home-view">
     <section class="featured-section">
       <div class="section-header">
-        <h2 class="section-title">精选攻略</h2>
+        <h2 class="section-title"><span class="icon icon-guide"></span> 精选攻略</h2>
         <a href="#" class="section-more">查看更多</a>
       </div>
       <div class="featured-grid">
@@ -84,11 +118,28 @@ const closeDetail = () => {
           </div>
           <div class="featured-content">
             <h3 class="featured-title">{{ guide.title }}</h3>
-            <p class="featured-author">by {{ guide.author }}</p>
+            <p class="featured-author"><span class="icon icon-user"></span> {{ guide.author }}</p>
             <p class="featured-desc">{{ guide.description }}</p>
             <div class="featured-stats">
-              <span class="stat">❤️ {{ guide.likes }}</span>
-              <span class="stat">💬 {{ guide.comments }}</span>
+              <button 
+                class="stat-btn" 
+                @click.stop="toggleGuideLike(guide.id)"
+                :class="{ active: guide.isLiked }"
+              >
+                <span class="icon icon-heart"></span>
+                <span class="stat-text">{{ guide.likes }}</span>
+              </button>
+              <button class="stat-btn">
+                <span class="icon icon-comment"></span>
+                <span class="stat-text">{{ guide.comments }}</span>
+              </button>
+              <button 
+                class="stat-btn" 
+                @click.stop="toggleGuideFavorite(guide.id)"
+                :class="{ active: guide.isFavorited }"
+              >
+                <span class="icon icon-star"></span>
+              </button>
             </div>
           </div>
         </div>
@@ -97,7 +148,7 @@ const closeDetail = () => {
 
     <section class="shares-section">
       <div class="section-header">
-        <h2 class="section-title">用户分享</h2>
+        <h2 class="section-title"><span class="icon icon-map"></span> 用户分享</h2>
         <a href="#" class="section-more">查看更多</a>
       </div>
       <div class="shares-list">
@@ -111,7 +162,9 @@ const closeDetail = () => {
             <div class="share-info">
               <div class="share-user">{{ share.user }}</div>
               <div class="share-meta">
-                <span class="share-location">📍 {{ share.location }}</span>
+                <span class="share-location">
+                  <span class="icon icon-location"></span> {{ share.location }}
+                </span>
                 <span class="share-time">{{ share.time }}</span>
               </div>
             </div>
@@ -121,9 +174,22 @@ const closeDetail = () => {
             <img :src="share.image" alt="分享图片" />
           </div>
           <div class="share-actions">
-            <button class="action-btn">❤️ {{ share.likes }}</button>
-            <button class="action-btn">💬 评论</button>
-            <button class="action-btn">🔗 分享</button>
+            <button 
+              class="action-btn" 
+              @click="toggleShareLike(share.id)"
+              :class="{ active: share.isLiked }"
+            >
+              <span class="icon icon-heart"></span>
+              {{ share.likes }}
+            </button>
+            <button class="action-btn">
+              <span class="icon icon-comment"></span>
+              评论
+            </button>
+            <button class="action-btn">
+              <span class="icon icon-share"></span>
+              分享
+            </button>
           </div>
         </div>
       </div>
@@ -131,10 +197,10 @@ const closeDetail = () => {
 
     <div v-if="selectedItem !== null" class="detail-modal" @click="closeDetail">
       <div class="detail-content" @click.stop>
-        <button class="close-btn" @click="closeDetail">✕</button>
+        <button class="close-btn" @click="closeDetail"><span class="icon icon-close"></span></button>
         <div class="detail-header">
           <h2>{{ featuredGuides.find(g => g.id === selectedItem)?.title }}</h2>
-          <p class="detail-author">by {{ featuredGuides.find(g => g.id === selectedItem)?.author }}</p>
+          <p class="detail-author"><span class="icon icon-user"></span> {{ featuredGuides.find(g => g.id === selectedItem)?.author }}</p>
         </div>
         <img 
           class="detail-image" 
@@ -143,11 +209,11 @@ const closeDetail = () => {
         />
         <div class="detail-body">
           <p>{{ featuredGuides.find(g => g.id === selectedItem)?.description }}</p>
-          <h3>路线规划</h3>
+          <h3><span class="icon icon-guide"></span> 路线规划</h3>
           <p>这里是详细的路线规划内容...</p>
-          <h3>住宿推荐</h3>
+          <h3><span class="icon icon-location"></span> 住宿推荐</h3>
           <p>这里是住宿推荐内容...</p>
-          <h3>避坑指南</h3>
+          <h3><span class="icon icon-ticket"></span> 避坑指南</h3>
           <p>这里是避坑指南内容...</p>
         </div>
       </div>
@@ -173,6 +239,9 @@ const closeDetail = () => {
   font-weight: 600;
   color: #333;
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .section-more {
@@ -232,6 +301,9 @@ const closeDetail = () => {
   font-size: 12px;
   color: #666;
   margin: 0 0 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .featured-desc {
@@ -243,12 +315,37 @@ const closeDetail = () => {
 
 .featured-stats {
   display: flex;
-  gap: 16px;
+  gap: 12px;
 }
 
-.stat {
-  font-size: 12px;
+.stat-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
   color: #999;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.stat-btn:hover {
+  background: #f5f5f5;
+}
+
+.stat-btn.active {
+  color: #ef4444;
+}
+
+.stat-btn.active .icon {
+  color: #ef4444;
+}
+
+.stat-text {
+  font-size: 12px;
 }
 
 .shares-section {
@@ -304,6 +401,12 @@ const closeDetail = () => {
   color: #999;
 }
 
+.share-location {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .share-content {
   font-size: 14px;
   color: #333;
@@ -329,18 +432,29 @@ const closeDetail = () => {
 }
 
 .action-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   background: none;
   border: none;
   color: #666;
   font-size: 13px;
   cursor: pointer;
   padding: 4px 8px;
-  border-radius: 4px;
-  transition: background 0.2s ease;
+  border-radius: 6px;
+  transition: all 0.2s ease;
 }
 
 .action-btn:hover {
   background: #f5f5f5;
+}
+
+.action-btn.active {
+  color: #ef4444;
+}
+
+.action-btn.active .icon {
+  color: #ef4444;
 }
 
 .detail-modal {
@@ -380,6 +494,9 @@ const closeDetail = () => {
   font-size: 16px;
   cursor: pointer;
   z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .detail-header {
@@ -397,6 +514,9 @@ const closeDetail = () => {
   font-size: 14px;
   color: #666;
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .detail-image {
@@ -414,6 +534,9 @@ const closeDetail = () => {
   font-weight: 600;
   color: #333;
   margin: 20px 0 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .detail-body p {

@@ -1,0 +1,198 @@
+.icon {
+  display: inline-block;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-weight: 500;
+}
+
+.icon-home::before {
+  content: "🏠";
+}
+
+.icon-map::before {
+  content: "🗺️";
+}
+
+.icon-guide::before {
+  content: "📖";
+}
+
+.icon-user::before {
+  content: "👤";
+}
+
+.icon-pencil::before {
+  content: "✏️";
+}
+
+.icon-heart::before {
+  content: "❤️";
+}
+
+.icon-heart-outline::before {
+  content: "♡";
+}
+
+.icon-comment::before {
+  content: "💬";
+}
+
+.icon-star::before {
+  content: "⭐";
+}
+
+.icon-star-outline::before {
+  content: "☆";
+}
+
+.icon-location::before {
+  content: "📍";
+}
+
+.icon-calendar::before {
+  content: "📅";
+}
+
+.icon-clock::before {
+  content: "⏱️";
+}
+
+.icon-bell::before {
+  content: "🔔";
+}
+
+.icon-bell-off::before {
+  content: "🔕";
+}
+
+.icon-plus::before {
+  content: "➕";
+}
+
+.icon-minus::before {
+  content: "➖";
+}
+
+.icon-close::before {
+  content: "✕";
+}
+
+.icon-search::before {
+  content: "🔍";
+}
+
+.icon-photo::before {
+  content: "📷";
+}
+
+.icon-group::before {
+  content: "👥";
+}
+
+.icon-edit::before {
+  content: "✏️";
+}
+
+.icon-trash::before {
+  content: "🗑️";
+}
+
+.icon-phone::before {
+  content: "📞";
+}
+
+.icon-check::before {
+  content: "✅";
+}
+
+.icon-share::before {
+  content: "🔗";
+}
+
+.icon-filter::before {
+  content: "🔧";
+}
+
+.icon-avatar::before {
+  content: "👤";
+}
+
+.icon-avatar-alt::before {
+  content: "🧑";
+}
+
+.icon-avatar-male::before {
+  content: "👨‍🦱";
+}
+
+.icon-avatar-photo::before {
+  content: "📸";
+}
+
+.icon-avatar-hike::before {
+  content: "🎒";
+}
+
+.icon-camera::before {
+  content: "📷";
+}
+
+.icon-thumb-up::before {
+  content: "👍";
+}
+
+.icon-bookmark::before {
+  content: "🔖";
+}
+
+.icon-arrow-up::before {
+  content: "⬆️";
+}
+
+.icon-arrow-down::before {
+  content: "⬇️";
+}
+
+.icon-warning::before {
+  content: "⚠️";
+}
+
+.icon-info::before {
+  content: "ℹ️";
+}
+
+.icon-dot::before {
+  content: "•";
+}
+
+.icon-checkmark::before {
+  content: "✓";
+}
+
+.icon-x::before {
+  content: "✗";
+}
+
+/* Active states */
+.icon.active {
+  color: #3b82f6;
+}
+
+.icon.heart-active {
+  color: #ef4444;
+}
+
+.icon.star-active {
+  color: #f59e0b;
+}
+
+/* Button icons */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.btn-icon .icon {
+  font-size: 1.2em;
+}

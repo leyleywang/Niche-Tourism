@@ -1,77 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { useAppStore, type Guide } from '../stores/appStore'
+
+const store = useAppStore()
 
 const activeTab = ref('checkins')
-
-const checkins = ref([
-  {
-    id: 1,
-    destination: '云南沙溪古镇',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=shaxi%20ancient%20town%20sunset%20traditional%20architecture%20peaceful%20scene&image_size=square_hd',
-    date: '2024-03-15',
-    rating: 5,
-    comment: '非常安静的古镇，没有商业化，推荐！'
-  },
-  {
-    id: 2,
-    destination: '浙江衢山岛',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=qushan%20island%20wind%20turbines%20seaside%20sunrise&image_size=square_hd',
-    date: '2024-02-20',
-    rating: 4,
-    comment: '风车真的很美，海鲜也很新鲜。'
-  }
-])
-
-const favorites = ref([
-  {
-    id: 1,
-    title: '雨崩村徒步全攻略',
-    author: '户外探险家',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=yubeng%20village%20trekking%20snow%20mountain%20autumn%20colors&image_size=square_hd',
-    destination: '云南雨崩村',
-    collectedAt: '2024-03-10'
-  },
-  {
-    id: 2,
-    title: '东极岛三天两夜行程',
-    author: '海岛控',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=dongji%20island%20sunrise%20sea%20cliff%20dramatic%20sky&image_size=square_hd',
-    destination: '浙江东极岛',
-    collectedAt: '2024-03-05'
-  }
-])
-
-const travelPlans = ref([
-  {
-    id: 1,
-    destination: '云南雨崩村',
-    startDate: '2024-05-01',
-    endDate: '2024-05-05',
-    days: 5,
-    status: 'upcoming',
-    hasReminder: true
-  },
-  {
-    id: 2,
-    destination: '浙江东极岛',
-    startDate: '2024-06-10',
-    endDate: '2024-06-12',
-    days: 3,
-    status: 'planning',
-    hasReminder: false
-  }
-])
-
-const guides = ref([
-  {
-    id: 1,
-    title: '沙溪古镇三天两夜深度游',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=shaxi%20ancient%20town%20market%20traditional%20culture&image_size=square_hd',
-    likes: 156,
-    comments: 23,
-    createdAt: '2024-03-16'
-  }
-])
 
 const showCreatePlanModal = ref(false)
 const newPlan = ref({
@@ -81,49 +14,42 @@ const newPlan = ref({
   hasReminder: true
 })
 
-const toggleModal = () => {
-  showCreatePlanModal.value = !showCreatePlanModal.value
-}
+const selectedDetailType = ref<'favorite' | 'guide' | 'checkin' | null>(null)
+const selectedDetailId = ref<number | null>(null)
+const selectedGuideService = ref<number | null>(null)
 
-const submitPlan = () => {
-  if (newPlan.value.destination && newPlan.value.startDate && newPlan.value.endDate) {
-    const start = new Date(newPlan.value.startDate)
-    const end = new Date(newPlan.value.endDate)
-    const days = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1
-    
-    travelPlans.value.unshift({
-      id: Date.now(),
-      destination: newPlan.value.destination,
-      startDate: newPlan.value.startDate,
-      endDate: newPlan.value.endDate,
-      days,
-      status: 'planning',
-      hasReminder: newPlan.value.hasReminder
-    })
-    
-    toggleModal()
-    newPlan.value = {
-      destination: '',
-      startDate: '',
-      endDate: '',
-      hasReminder: true
+const selectedFavorite = computed(() => {
+  if (selectedDetailType.value === 'favorite' && selectedDetailId.value !== null) {
+    const fav = store.favorites.find(f => f.id === selectedDetailId.value)
+    if (fav) {
+      return store.getGuideById(fav.guideId)
     }
   }
-}
+  return undefined
+})
 
-const toggleReminder = (planId: number) => {
-  const plan = travelPlans.value.find(p => p.id === planId)
-  if (plan) {
-    plan.hasReminder = !plan.hasReminder
+const selectedMyGuide = computed(() => {
+  if (selectedDetailType.value === 'guide' && selectedDetailId.value !== null) {
+    return store.userGuides.find(g => g.id === selectedDetailId.value)
   }
-}
+  return undefined
+})
 
-const deletePlan = (planId: number) => {
-  const index = travelPlans.value.findIndex(p => p.id === planId)
-  if (index > -1) {
-    travelPlans.value.splice(index, 1)
+const selectedCheckin = computed(() => {
+  if (selectedDetailType.value === 'checkin' && selectedDetailId.value !== null) {
+    return store.checkins.find(c => c.id === selectedDetailId.value)
   }
-}
+  return undefined
+})
+
+const currentGuide = computed<Guide | undefined>(() => {
+  if (selectedDetailType.value === 'favorite') {
+    return selectedFavorite.value
+  } else if (selectedDetailType.value === 'guide') {
+    return selectedMyGuide.value
+  }
+  return undefined
+})
 
 const guidesList = [
   {
@@ -158,14 +84,95 @@ const guidesList = [
   }
 ]
 
-const selectedGuide = ref<number | null>(null)
-
-const showGuideDetail = (id: number) => {
-  selectedGuide.value = id
+const toggleModal = () => {
+  showCreatePlanModal.value = !showCreatePlanModal.value
 }
 
-const closeGuideDetail = () => {
-  selectedGuide.value = null
+const submitPlan = () => {
+  if (newPlan.value.destination && newPlan.value.startDate && newPlan.value.endDate) {
+    store.addPlan({
+      destination: newPlan.value.destination,
+      startDate: newPlan.value.startDate,
+      endDate: newPlan.value.endDate,
+      hasReminder: newPlan.value.hasReminder
+    })
+    
+    toggleModal()
+    newPlan.value = {
+      destination: '',
+      startDate: '',
+      endDate: '',
+      hasReminder: true
+    }
+  }
+}
+
+const toggleReminder = (planId: number) => {
+  store.togglePlanReminder(planId)
+}
+
+const deletePlan = (planId: number) => {
+  store.deletePlan(planId)
+}
+
+const showFavoriteDetail = (id: number) => {
+  selectedDetailType.value = 'favorite'
+  selectedDetailId.value = id
+}
+
+const showGuideDetail = (id: number) => {
+  selectedDetailType.value = 'guide'
+  selectedDetailId.value = id
+}
+
+const showCheckinDetail = (id: number) => {
+  selectedDetailType.value = 'checkin'
+  selectedDetailId.value = id
+}
+
+const closeDetail = () => {
+  selectedDetailType.value = null
+  selectedDetailId.value = null
+}
+
+const showGuideServiceDetail = (id: number) => {
+  selectedGuideService.value = id
+}
+
+const closeGuideServiceDetail = () => {
+  selectedGuideService.value = null
+}
+
+const getCurrentGuide = (): Guide | undefined => {
+  if (selectedDetailType.value === 'favorite') {
+    return selectedFavorite.value
+  } else if (selectedDetailType.value === 'guide') {
+    return selectedMyGuide.value
+  }
+  return undefined
+}
+
+const handleLike = (e: Event) => {
+  e.stopPropagation()
+  const guide = getCurrentGuide()
+  if (guide) {
+    store.toggleLike(guide.id)
+  }
+}
+
+const handleFavorite = (e: Event) => {
+  e.stopPropagation()
+  const guide = getCurrentGuide()
+  if (guide) {
+    store.toggleFavorite(guide)
+  }
+}
+
+const focusDateInput = (elementId: string) => {
+  const input = document.getElementById(elementId) as HTMLInputElement
+  if (input) {
+    input.showPicker?.()
+  }
 }
 </script>
 
@@ -173,13 +180,13 @@ const closeGuideDetail = () => {
   <div class="my-view">
     <div class="profile-section">
       <div class="profile-info">
-        <div class="avatar">👤</div>
+        <div class="avatar"><span class="icon icon-user"></span></div>
         <div class="profile-details">
           <h2 class="username">旅行爱好者</h2>
           <p class="profile-stats">
-            打卡 <span class="highlight">{{ checkins.length }}</span> 地 | 
-            收藏 <span class="highlight">{{ favorites.length }}</span> 篇 |
-            发布 <span class="highlight">{{ guides.length }}</span> 篇攻略
+            打卡 <span class="highlight">{{ store.checkins.length }}</span> 地 | 
+            收藏 <span class="highlight">{{ store.favorites.length }}</span> 篇 |
+            发布 <span class="highlight">{{ store.userGuides.length }}</span> 篇攻略
           </p>
         </div>
       </div>
@@ -222,24 +229,25 @@ const closeGuideDetail = () => {
     <div v-if="activeTab === 'checkins'" class="content-section">
       <div class="checkins-list">
         <div
-          v-for="checkin in checkins"
+          v-for="checkin in store.checkins"
           :key="checkin.id"
-          class="checkin-card"
+          class="checkin-card card-clickable"
+          @click="showCheckinDetail(checkin.id)"
         >
           <img class="checkin-image" :src="checkin.image" :alt="checkin.destination" />
           <div class="checkin-info">
             <h3 class="checkin-title">{{ checkin.destination }}</h3>
             <div class="checkin-meta">
-              <span class="checkin-date">📅 {{ checkin.date }}</span>
+              <span class="checkin-date"><span class="icon icon-calendar"></span> {{ checkin.date }}</span>
               <span class="checkin-rating">
-                ⭐ {{ '⭐'.repeat(checkin.rating) }}
+                <span class="icon icon-star star-active"></span> {{ checkin.rating }}/5
               </span>
             </div>
             <p class="checkin-comment">{{ checkin.comment }}</p>
           </div>
         </div>
-        <div v-if="checkins.length === 0" class="empty-state">
-          <p class="empty-icon">📍</p>
+        <div v-if="store.checkins.length === 0" class="empty-state">
+          <p class="empty-icon"><span class="icon icon-location"></span></p>
           <p class="empty-text">还没有打卡记录，快去探索小众旅行地吧！</p>
         </div>
       </div>
@@ -248,20 +256,21 @@ const closeGuideDetail = () => {
     <div v-if="activeTab === 'favorites'" class="content-section">
       <div class="favorites-list">
         <div
-          v-for="favorite in favorites"
+          v-for="favorite in store.favorites"
           :key="favorite.id"
-          class="favorite-card"
+          class="favorite-card card-clickable"
+          @click="showFavoriteDetail(favorite.id)"
         >
           <img class="favorite-image" :src="favorite.image" :alt="favorite.title" />
           <div class="favorite-info">
             <h3 class="favorite-title">{{ favorite.title }}</h3>
             <p class="favorite-author">by {{ favorite.author }}</p>
-            <p class="favorite-destination">📍 {{ favorite.destination }}</p>
+            <p class="favorite-destination"><span class="icon icon-location"></span> {{ favorite.destination }}</p>
             <p class="favorite-time">收藏于 {{ favorite.collectedAt }}</p>
           </div>
         </div>
-        <div v-if="favorites.length === 0" class="empty-state">
-          <p class="empty-icon">⭐</p>
+        <div v-if="store.favorites.length === 0" class="empty-state">
+          <p class="empty-icon"><span class="icon icon-star"></span></p>
           <p class="empty-text">还没有收藏攻略，去发现喜欢的内容吧！</p>
         </div>
       </div>
@@ -270,13 +279,13 @@ const closeGuideDetail = () => {
     <div v-if="activeTab === 'plans'" class="content-section">
       <div class="plans-header">
         <button class="create-plan-btn" @click="toggleModal">
-          ➕ 创建旅行计划
+          <span class="icon icon-plus"></span> 创建旅行计划
         </button>
       </div>
       
       <div class="plans-list">
         <div
-          v-for="plan in travelPlans"
+          v-for="plan in store.travelPlans"
           :key="plan.id"
           class="plan-card"
         >
@@ -287,8 +296,8 @@ const closeGuideDetail = () => {
             </span>
           </div>
           <div class="plan-info">
-            <p class="plan-date">📅 {{ plan.startDate }} - {{ plan.endDate }}</p>
-            <p class="plan-days">⏱️ 共 {{ plan.days }} 天</p>
+            <p class="plan-date"><span class="icon icon-calendar"></span> {{ plan.startDate }} - {{ plan.endDate }}</p>
+            <p class="plan-days"><span class="icon icon-clock"></span> 共 {{ plan.days }} 天</p>
           </div>
           <div class="plan-actions">
             <button 
@@ -296,14 +305,17 @@ const closeGuideDetail = () => {
               :class="{ active: plan.hasReminder }"
               @click="toggleReminder(plan.id)"
             >
-              {{ plan.hasReminder ? '🔔 提醒已开启' : '🔕 开启提醒' }}
+              <span class="icon" :class="plan.hasReminder ? 'icon-bell' : 'icon-bell-off'"></span>
+              {{ plan.hasReminder ? '提醒已开启' : '开启提醒' }}
             </button>
-            <button class="action-btn edit-btn">✏️ 编辑</button>
-            <button class="action-btn delete-btn" @click="deletePlan(plan.id)">🗑️ 删除</button>
+            <button class="action-btn edit-btn"><span class="icon icon-edit"></span> 编辑</button>
+            <button class="action-btn delete-btn" @click="deletePlan(plan.id)">
+              <span class="icon icon-trash"></span> 删除
+            </button>
           </div>
         </div>
-        <div v-if="travelPlans.length === 0" class="empty-state">
-          <p class="empty-icon">🗺️</p>
+        <div v-if="store.travelPlans.length === 0" class="empty-state">
+          <p class="empty-icon"><span class="icon icon-map"></span></p>
           <p class="empty-text">还没有旅行计划，快来创建一个吧！</p>
         </div>
       </div>
@@ -312,22 +324,23 @@ const closeGuideDetail = () => {
     <div v-if="activeTab === 'guides'" class="content-section">
       <div class="guides-list">
         <div
-          v-for="guide in guides"
+          v-for="guide in store.userGuides"
           :key="guide.id"
-          class="guide-card"
+          class="guide-card card-clickable"
+          @click="showGuideDetail(guide.id)"
         >
           <img class="guide-image" :src="guide.image" :alt="guide.title" />
           <div class="guide-info">
             <h3 class="guide-title">{{ guide.title }}</h3>
             <div class="guide-stats">
-              <span>❤️ {{ guide.likes }}</span>
-              <span>💬 {{ guide.comments }}</span>
+              <span><span class="icon" :class="guide.isLiked ? 'icon-heart heart-active' : 'icon-heart'"></span> {{ guide.likes }}</span>
+              <span><span class="icon icon-comment"></span> {{ guide.comments }}</span>
             </div>
             <p class="guide-time">发布于 {{ guide.createdAt }}</p>
           </div>
         </div>
-        <div v-if="guides.length === 0" class="empty-state">
-          <p class="empty-icon">📝</p>
+        <div v-if="store.userGuides.length === 0" class="empty-state">
+          <p class="empty-icon"><span class="icon icon-pencil"></span></p>
           <p class="empty-text">还没有发布攻略，去分享你的旅行经验吧！</p>
         </div>
       </div>
@@ -335,7 +348,7 @@ const closeGuideDetail = () => {
 
     <div class="guides-service-section">
       <div class="section-header">
-        <h2 class="section-title">🏞️ 当地向导服务</h2>
+        <h2 class="section-title"><span class="icon icon-map"></span> 当地向导服务</h2>
         <p class="section-desc">对接小众旅行地当地向导，提供精准讲解服务</p>
       </div>
       
@@ -344,7 +357,7 @@ const closeGuideDetail = () => {
           v-for="guide in guidesList"
           :key="guide.id"
           class="guide-service-card"
-          @click="showGuideDetail(guide.id)"
+          @click="showGuideServiceDetail(guide.id)"
         >
           <div class="guide-service-header">
             <div class="guide-service-avatar">{{ guide.avatar }}</div>
@@ -356,7 +369,7 @@ const closeGuideDetail = () => {
           <p class="guide-service-desc">{{ guide.description }}</p>
           <div class="guide-service-footer">
             <div class="guide-service-rating">
-              <span class="rating-star">⭐</span>
+              <span class="icon icon-star star-active"></span>
               <span class="rating-score">{{ guide.rating }}</span>
               <span class="rating-count">({{ guide.reviews }}条评价)</span>
             </div>
@@ -366,11 +379,11 @@ const closeGuideDetail = () => {
       </div>
     </div>
 
-    <div v-if="showCreatePlanModal" class="create-modal">
+    <div v-if="showCreatePlanModal" class="create-modal" @click.self="toggleModal">
       <div class="create-content">
         <div class="modal-header">
           <h3>创建旅行计划</h3>
-          <button class="close-btn" @click="toggleModal">✕</button>
+          <button class="close-btn" @click="toggleModal"><span class="icon icon-close"></span></button>
         </div>
         
         <div class="form-section">
@@ -385,20 +398,26 @@ const closeGuideDetail = () => {
 
         <div class="form-section">
           <label class="form-label">出发日期</label>
-          <input 
-            v-model="newPlan.startDate" 
-            type="date" 
-            class="form-input" 
-          />
+          <div class="date-input-wrapper" @click="focusDateInput('startDate')">
+            <input 
+              id="startDate"
+              v-model="newPlan.startDate" 
+              type="date" 
+              class="form-input date-input" 
+            />
+          </div>
         </div>
 
         <div class="form-section">
           <label class="form-label">结束日期</label>
-          <input 
-            v-model="newPlan.endDate" 
-            type="date" 
-            class="form-input" 
-          />
+          <div class="date-input-wrapper" @click="focusDateInput('endDate')">
+            <input 
+              id="endDate"
+              v-model="newPlan.endDate" 
+              type="date" 
+              class="form-input date-input" 
+            />
+          </div>
         </div>
 
         <div class="form-section">
@@ -418,36 +437,152 @@ const closeGuideDetail = () => {
       </div>
     </div>
 
-    <div v-if="selectedGuide !== null" class="detail-modal" @click="closeGuideDetail">
+    <div v-if="selectedDetailType && selectedDetailId" class="detail-modal" @click="closeDetail">
       <div class="detail-content" @click.stop>
-        <button class="close-btn" @click="closeGuideDetail">✕</button>
+        <button class="close-btn" @click="closeDetail"><span class="icon icon-close"></span></button>
+        
+        <template v-if="selectedDetailType === 'checkin' && selectedCheckin">
+          <img 
+            class="detail-image" 
+            :src="selectedCheckin.image" 
+            :alt="selectedCheckin.destination" 
+          />
+          <div class="detail-body">
+            <div class="detail-section">
+              <h2 class="detail-title">{{ selectedCheckin.destination }}</h2>
+            </div>
+            <div class="detail-section">
+              <h4><span class="icon icon-calendar"></span> 打卡日期</h4>
+              <p>{{ selectedCheckin.date }}</p>
+            </div>
+            <div class="detail-section">
+              <h4><span class="icon icon-star star-active"></span> 评分</h4>
+              <p>{{ selectedCheckin.rating }}/5 分</p>
+            </div>
+            <div class="detail-section">
+              <h4><span class="icon icon-comment"></span> 打卡评价</h4>
+              <p>{{ selectedCheckin.comment }}</p>
+            </div>
+          </div>
+        </template>
+
+        <template v-else-if="(selectedDetailType === 'favorite' || selectedDetailType === 'guide') && getCurrentGuide()">
+          <div class="detail-header">
+            <h2>{{ getCurrentGuide()?.title }}</h2>
+            <div class="detail-meta">
+              <span class="detail-author">
+                {{ getCurrentGuide()?.avatar }}
+                {{ getCurrentGuide()?.author }}
+              </span>
+              <span class="detail-time">{{ getCurrentGuide()?.createdAt }}</span>
+            </div>
+          </div>
+          <img 
+            class="detail-image" 
+            :src="getCurrentGuide()?.image" 
+            :alt="getCurrentGuide()?.title" 
+          />
+          <div class="detail-body">
+            <div class="detail-section">
+              <h4><span class="icon icon-location"></span> 目的地</h4>
+              <p>{{ getCurrentGuide()?.destination }}</p>
+            </div>
+
+            <div class="detail-section">
+              <h4><span class="icon icon-guide"></span> 攻略内容</h4>
+              <p>{{ getCurrentGuide()?.description }}</p>
+            </div>
+
+            <div v-if="getCurrentGuide()?.routePlanning" class="detail-section">
+              <h4><span class="icon icon-map"></span> 路线规划</h4>
+              <p>{{ getCurrentGuide()?.routePlanning }}</p>
+            </div>
+
+            <div v-if="getCurrentGuide()?.accommodation" class="detail-section">
+              <h4><span class="icon icon-home"></span> 住宿推荐</h4>
+              <p>{{ getCurrentGuide()?.accommodation }}</p>
+            </div>
+
+            <div v-if="getCurrentGuide()?.tips" class="detail-section">
+              <h4><span class="icon icon-warning"></span> 避坑指南</h4>
+              <p>{{ getCurrentGuide()?.tips }}</p>
+            </div>
+
+            <div v-if="currentGuide && currentGuide.commentList && currentGuide.commentList.length > 0" class="detail-section comments-section">
+              <h4><span class="icon icon-comment"></span> 评论 ({{ currentGuide.commentList?.length }})</h4>
+              <div class="comments-list">
+                <div 
+                  v-for="comment in (currentGuide.commentList || [])" 
+                  :key="comment.id"
+                  class="comment-item"
+                >
+                  <div class="comment-header">
+                    <span class="comment-author">
+                      <span class="icon icon-user"></span> {{ comment.author }}
+                    </span>
+                    <span class="comment-time">{{ comment.createdAt }}</span>
+                  </div>
+                  <p class="comment-content">{{ comment.content }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="detail-footer">
+            <button 
+              class="like-btn" 
+              :class="{ active: getCurrentGuide()?.isLiked }"
+              @click="handleLike($event)"
+            >
+              <span class="icon" :class="getCurrentGuide()?.isLiked ? 'icon-heart heart-active' : 'icon-heart'"></span>
+              {{ getCurrentGuide()?.likes }} 点赞
+            </button>
+            <button class="comment-btn">
+              <span class="icon icon-comment"></span>
+              {{ getCurrentGuide()?.comments }} 评论
+            </button>
+            <button 
+              class="collect-btn"
+              :class="{ active: getCurrentGuide()?.isFavorited }"
+              @click="handleFavorite($event)"
+            >
+              <span class="icon" :class="getCurrentGuide()?.isFavorited ? 'icon-star star-active' : 'icon-star'"></span>
+              {{ getCurrentGuide()?.isFavorited ? '已收藏' : '收藏' }}
+            </button>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <div v-if="selectedGuideService !== null" class="detail-modal" @click="closeGuideServiceDetail">
+      <div class="detail-content" @click.stop>
+        <button class="close-btn" @click="closeGuideServiceDetail"><span class="icon icon-close"></span></button>
         <div class="detail-header">
-          <div class="guide-service-avatar">{{ guidesList.find(g => g.id === selectedGuide)?.avatar }}</div>
+          <div class="guide-service-avatar">{{ guidesList.find(g => g.id === selectedGuideService)?.avatar }}</div>
           <div>
-            <h2>{{ guidesList.find(g => g.id === selectedGuide)?.name }}</h2>
-            <p class="guide-service-specialty">{{ guidesList.find(g => g.id === selectedGuide)?.specialty }}</p>
+            <h2>{{ guidesList.find(g => g.id === selectedGuideService)?.name }}</h2>
+            <p class="guide-service-specialty">{{ guidesList.find(g => g.id === selectedGuideService)?.specialty }}</p>
           </div>
         </div>
         <div class="detail-body">
           <div class="detail-section">
-            <h4>📝 个人简介</h4>
-            <p>{{ guidesList.find(g => g.id === selectedGuide)?.description }}</p>
+            <h4><span class="icon icon-pencil"></span> 个人简介</h4>
+            <p>{{ guidesList.find(g => g.id === selectedGuideService)?.description }}</p>
           </div>
           <div class="detail-section">
-            <h4>⭐ 用户评价</h4>
+            <h4><span class="icon icon-star star-active"></span> 用户评价</h4>
             <div class="rating-display">
-              <span class="rating-score">{{ guidesList.find(g => g.id === selectedGuide)?.rating }}</span>
-              <span class="rating-count">共 {{ guidesList.find(g => g.id === selectedGuide)?.reviews }} 条评价</span>
+              <span class="rating-score">{{ guidesList.find(g => g.id === selectedGuideService)?.rating }}</span>
+              <span class="rating-count">共 {{ guidesList.find(g => g.id === selectedGuideService)?.reviews }} 条评价</span>
             </div>
           </div>
           <div class="detail-section">
-            <h4>💰 服务价格</h4>
-            <p class="price-highlight">{{ guidesList.find(g => g.id === selectedGuide)?.price }}</p>
+            <h4><span class="icon icon-user"></span> 服务价格</h4>
+            <p class="price-highlight">{{ guidesList.find(g => g.id === selectedGuideService)?.price }}</p>
           </div>
         </div>
         <div class="detail-footer">
-          <button class="contact-btn">📞 联系向导</button>
-          <button class="book-btn">✅ 立即预约</button>
+          <button class="contact-btn"><span class="icon icon-phone"></span> 联系向导</button>
+          <button class="book-btn"><span class="icon icon-check"></span> 立即预约</button>
         </div>
       </div>
     </div>
@@ -478,12 +613,13 @@ const closeGuideDetail = () => {
 .avatar {
   width: 80px;
   height: 80px;
-  background: #e0e0e0;
+  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 40px;
+  font-size: 36px;
+  color: white;
 }
 
 .profile-details {
@@ -579,6 +715,16 @@ const closeGuideDetail = () => {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
+.card-clickable {
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
 .checkin-image,
 .favorite-image,
 .guide-image {
@@ -611,6 +757,10 @@ const closeGuideDetail = () => {
   color: #999;
 }
 
+.checkin-meta .icon {
+  margin-right: 2px;
+}
+
 .checkin-comment {
   font-size: 14px;
   color: #666;
@@ -628,6 +778,9 @@ const closeGuideDetail = () => {
   font-size: 13px;
   color: #666;
   margin: 0 0 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .favorite-time {
@@ -642,6 +795,10 @@ const closeGuideDetail = () => {
   margin-bottom: 8px;
   font-size: 13px;
   color: #666;
+}
+
+.guide-stats .icon {
+  margin-right: 2px;
 }
 
 .guide-time {
@@ -664,6 +821,9 @@ const closeGuideDetail = () => {
   font-weight: 500;
   cursor: pointer;
   transition: background 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .create-plan-btn:hover {
@@ -717,6 +877,9 @@ const closeGuideDetail = () => {
   font-size: 14px;
   color: #666;
   margin: 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .plan-actions {
@@ -734,6 +897,9 @@ const closeGuideDetail = () => {
   font-size: 13px;
   cursor: pointer;
   transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .action-btn:hover {
@@ -781,6 +947,9 @@ const closeGuideDetail = () => {
   font-weight: 600;
   color: #333;
   margin: 0 0 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .section-desc {
@@ -862,10 +1031,6 @@ const closeGuideDetail = () => {
   gap: 4px;
 }
 
-.rating-star {
-  color: #fbbf24;
-}
-
 .rating-score {
   font-size: 14px;
   font-weight: 600;
@@ -934,6 +1099,9 @@ const closeGuideDetail = () => {
   font-size: 16px;
   cursor: pointer;
   transition: background 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .close-btn:hover {
@@ -965,6 +1133,20 @@ const closeGuideDetail = () => {
 
 .form-input:focus {
   border-color: #3b82f6;
+}
+
+.date-input-wrapper {
+  cursor: pointer;
+}
+
+.date-input {
+  cursor: pointer;
+  width: 100%;
+}
+
+.date-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  padding: 4px;
 }
 
 .checkbox-label {
@@ -1043,6 +1225,38 @@ const closeGuideDetail = () => {
   margin: 0 0 8px 0;
 }
 
+.detail-title {
+  font-size: 22px;
+  font-weight: 600;
+  color: #333;
+  margin: 0;
+}
+
+.detail-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.detail-author {
+  font-size: 14px;
+  color: #666;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-time {
+  font-size: 12px;
+  color: #999;
+}
+
+.detail-image {
+  width: 100%;
+  height: 250px;
+  object-fit: cover;
+}
+
 .detail-body {
   padding: 0 24px 24px;
 }
@@ -1056,12 +1270,60 @@ const closeGuideDetail = () => {
   font-weight: 600;
   color: #333;
   margin: 0 0 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .detail-section p {
   font-size: 14px;
   color: #666;
   margin: 0;
+  line-height: 1.5;
+}
+
+.comments-section {
+  border-top: 1px solid #f0f0f0;
+  padding-top: 20px;
+  margin-top: 20px;
+}
+
+.comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comment-item {
+  background: #f9f9f9;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.comment-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.comment-author {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.comment-time {
+  font-size: 12px;
+  color: #999;
+}
+
+.comment-content {
+  font-size: 14px;
+  color: #666;
   line-height: 1.5;
 }
 
@@ -1089,16 +1351,49 @@ const closeGuideDetail = () => {
   border-top: 1px solid #e0e0e0;
 }
 
-.contact-btn {
+.like-btn,
+.comment-btn,
+.collect-btn,
+.contact-btn,
+.book-btn {
   flex: 1;
   padding: 12px;
-  border: 1px solid #3b82f6;
+  border: 1px solid #e0e0e0;
   border-radius: 8px;
   background: white;
-  color: #3b82f6;
+  color: #666;
   font-size: 14px;
   cursor: pointer;
   transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.like-btn:hover,
+.comment-btn:hover,
+.collect-btn:hover {
+  background: #f5f5f5;
+  border-color: #3b82f6;
+  color: #3b82f6;
+}
+
+.like-btn.active {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #ef4444;
+}
+
+.collect-btn.active {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #f59e0b;
+}
+
+.contact-btn {
+  border-color: #3b82f6;
+  color: #3b82f6;
 }
 
 .contact-btn:hover {
@@ -1106,16 +1401,9 @@ const closeGuideDetail = () => {
 }
 
 .book-btn {
-  flex: 1;
-  padding: 12px;
   border: none;
-  border-radius: 8px;
   background: #3b82f6;
   color: white;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s ease;
 }
 
 .book-btn:hover {
