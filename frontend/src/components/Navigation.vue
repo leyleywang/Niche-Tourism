@@ -5,10 +5,10 @@ const router = useRouter()
 const route = useRoute()
 
 const navItems = [
-  { path: '/', name: '首页', icon: '🏠' },
-  { path: '/destinations', name: '旅行地', icon: '🗺️' },
-  { path: '/guides', name: '攻略', icon: '📝' },
-  { path: '/my', name: '我的', icon: '👤' }
+  { path: '/', name: '首页', iconClass: 'icon icon-home' },
+  { path: '/destinations', name: '旅行地', iconClass: 'icon icon-map' },
+  { path: '/guides', name: '攻略', iconClass: 'icon icon-guide' },
+  { path: '/my', name: '我的', iconClass: 'icon icon-user' }
 ]
 
 const isActive = (path: string) => route.path === path
@@ -25,7 +25,7 @@ const navigateTo = (path: string) => router.push(path)
         :class="{ active: isActive(item.path) }"
         @click.prevent="navigateTo(item.path)"
       >
-        <span class="nav-icon">{{ item.icon }}</span>
+        <span class="nav-icon" :class="item.iconClass"></span>
         <span class="nav-name">{{ item.name }}</span>
       </a>
     </div>
@@ -68,6 +68,10 @@ const navigateTo = (path: string) => router.push(path)
 }
 
 .nav-item.active {
+  color: #3b82f6;
+}
+
+.nav-item.active .nav-icon {
   color: #3b82f6;
 }
 

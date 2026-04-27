@@ -1,50 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { useAppStore, type Guide, type Comment } from '../stores/appStore'
+
+const store = useAppStore()
 
 const showCreateModal = ref(false)
-const selectedGuide = ref<number | null>(null)
-
-const guides = ref([
-  {
-    id: 1,
-    title: '沙溪古镇三天两夜深度游',
-    author: '旅行达人小王',
-    avatar: '👨‍🦱',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=shaxi%20ancient%20town%20market%20square%20traditional%20architecture%20peaceful%20morning&image_size=square_hd',
-    description: '如何避开人群，在沙溪古镇体验真正的慢生活。',
-    destination: '云南沙溪古镇',
-    likes: 234,
-    comments: 56,
-    hasCompanionInvite: true,
-    createdAt: '3天前'
-  },
-  {
-    id: 2,
-    title: '衢山岛最全拍照攻略',
-    author: '摄影师阿杰',
-    avatar: '📸',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=qushan%20island%20wind%20turbines%20sunset%20sea%20dramatic%20sky&image_size=square_hd',
-    description: '分享衢山岛最佳拍摄地点和时间，拍出刷爆朋友圈的照片。',
-    destination: '浙江衢山岛',
-    likes: 189,
-    comments: 42,
-    hasCompanionInvite: false,
-    createdAt: '5天前'
-  },
-  {
-    id: 3,
-    title: '雨崩村徒步避坑指南',
-    author: '户外探险家',
-    avatar: '🎒',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=yubeng%20village%20trekking%20snow%20mountain%20path%20autumn%20colors&image_size=square_hd',
-    description: '徒步雨崩必须知道的10件事，让你的旅途更顺利。',
-    destination: '云南雨崩村',
-    likes: 312,
-    comments: 78,
-    hasCompanionInvite: true,
-    createdAt: '1周前'
-  }
-])
+const selectedGuideId = ref<number | null>(null)
+const showCommentInput = ref(false)
+const newComment = ref('')
+const shareSuccess = ref(false)
 
 const newGuide = ref({
   title: '',
@@ -52,7 +16,14 @@ const newGuide = ref({
   routePlanning: '',
   accommodation: '',
   tips: '',
-  hasCompanionInvite: false
+  hasCompanionInvite: false,
+  image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=travel%20adventure%20beautiful%20landscape%20nature%20discovery&image_size=square_hd',
+  description: ''
+})
+
+const selectedGuide = computed<Guide | undefined>(() => {
+  if (selectedGuideId.value === null) return undefined
+  return store.getGuideById(selectedGuideId.value)
 })
 
 const toggleModal = () => {
@@ -60,38 +31,100 @@ const toggleModal = () => {
 }
 
 const submitGuide = () => {
-  if (newGuide.value.title && newGuide.value.destination) {
-    guides.value.unshift({
-      id: Date.now(),
-      title: newGuide.value.title,
-      author: '我',
-      avatar: '👤',
-      image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=travel%20adventure%20beautiful%20landscape%20nature%20discovery&image_size=square_hd',
-      description: newGuide.value.routePlanning || '分享我的旅行体验',
-      destination: newGuide.value.destination,
-      likes: 0,
-      comments: 0,
-      hasCompanionInvite: newGuide.value.hasCompanionInvite,
-      createdAt: '刚刚'
-    })
-    toggleModal()
-    newGuide.value = {
-      title: '',
-      destination: '',
-      routePlanning: '',
-      accommodation: '',
-      tips: '',
-      hasCompanionInvite: false
-    }
+  if (!newGuide.value.title || !newGuide.value.destination) {
+    return
+  }
+  
+  store.addGuide({
+    title: newGuide.value.title,
+    destination: newGuide.value.destination,
+    image: newGuide.value.image,
+    description: newGuide.value.routePlanning || '分享我的旅行体验',
+    hasCompanionInvite: newGuide.value.hasCompanionInvite,
+    routePlanning: newGuide.value.routePlanning,
+    accommodation: newGuide.value.accommodation,
+    tips: newGuide.value.tips
+  })
+  
+  toggleModal()
+  newGuide.value = {
+    title: '',
+    destination: '',
+    routePlanning: '',
+    accommodation: '',
+    tips: '',
+    hasCompanionInvite: false,
+    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=travel%20adventure%20beautiful%20landscape%20nature%20discovery&image_size=square_hd',
+    description: ''
   }
 }
 
-const showDetail = (id: number) => {
-  selectedGuide.value = id
+const showDetail = (id: number, e?: Event) => {
+  if (e) e.stopPropagation()
+  selectedGuideId.value = id
+  showCommentInput.value = false
+  newComment.value = ''
 }
 
 const closeDetail = () => {
-  selectedGuide.value = null
+  selectedGuideId.value = null
+  showCommentInput.value = false
+  newComment.value = ''
+}
+
+const handleLike = (e: Event) => {
+  e.stopPropagation()
+  if (selectedGuideId.value !== null) {
+    store.toggleLike(selectedGuideId.value)
+  }
+}
+
+const handleFavorite = (e: Event) => {
+  e.stopPropagation()
+  if (selectedGuide.value) {
+    store.toggleFavorite(selectedGuide.value)
+  }
+}
+
+const toggleCommentInput = (e: Event) => {
+  e.stopPropagation()
+  showCommentInput.value = !showCommentInput.value
+}
+
+const submitComment = (e: Event) => {
+  e.stopPropagation()
+  if (!newComment.value.trim() || selectedGuideId.value === null) return
+  
+  store.addComment(selectedGuideId.value, newComment.value.trim())
+  newComment.value = ''
+  showCommentInput.value = false
+}
+
+const handleShareCompanion = (e: Event) => {
+  e.stopPropagation()
+  if (!selectedGuide.value) return
+  
+  const shareText = store.shareCompanionInvite(selectedGuide.value)
+  
+  if (navigator.share) {
+    navigator.share({
+      title: '同行邀约',
+      text: shareText
+    }).catch(() => {
+      copyToClipboard(shareText)
+    })
+  } else {
+    copyToClipboard(shareText)
+  }
+}
+
+const copyToClipboard = (text: string) => {
+  navigator.clipboard.writeText(text).then(() => {
+    shareSuccess.value = true
+    setTimeout(() => {
+      shareSuccess.value = false
+    }, 2000)
+  })
 }
 </script>
 
@@ -100,13 +133,13 @@ const closeDetail = () => {
     <div class="guides-header">
       <h2 class="section-title">旅行攻略</h2>
       <button class="create-btn" @click="toggleModal">
-        ✏️ 发布攻略
+        <span class="icon icon-pencil"></span> 发布攻略
       </button>
     </div>
 
     <div class="guides-list">
       <div
-        v-for="guide in guides"
+        v-for="guide in store.allGuides"
         :key="guide.id"
         class="guide-card"
         @click="showDetail(guide.id)"
@@ -114,13 +147,16 @@ const closeDetail = () => {
         <div class="guide-image">
           <img :src="guide.image" :alt="guide.title" />
           <div v-if="guide.hasCompanionInvite" class="companion-badge">
-            👥 同行邀约
+            <span class="icon icon-group"></span> 同行邀约
+          </div>
+          <div v-if="guide.isFavorited" class="favorite-badge">
+            <span class="icon icon-star star-active"></span>
           </div>
         </div>
         <div class="guide-content">
           <h3 class="guide-title">{{ guide.title }}</h3>
           <div class="guide-meta">
-            <span class="guide-destination">📍 {{ guide.destination }}</span>
+            <span class="guide-destination"><span class="icon icon-location"></span> {{ guide.destination }}</span>
             <span class="guide-time">{{ guide.createdAt }}</span>
           </div>
           <p class="guide-desc">{{ guide.description }}</p>
@@ -130,19 +166,23 @@ const closeDetail = () => {
               <span class="author-name">{{ guide.author }}</span>
             </div>
             <div class="guide-stats">
-              <span class="stat">❤️ {{ guide.likes }}</span>
-              <span class="stat">💬 {{ guide.comments }}</span>
+              <span class="stat" :class="{ liked: guide.isLiked }">
+                <span class="icon" :class="guide.isLiked ? 'icon-heart heart-active' : 'icon-heart'"></span> {{ guide.likes }}
+              </span>
+              <span class="stat">
+                <span class="icon icon-comment"></span> {{ guide.comments }}
+              </span>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <div v-if="showCreateModal" class="create-modal">
+    <div v-if="showCreateModal" class="create-modal" @click.self="toggleModal">
       <div class="create-content">
         <div class="modal-header">
           <h3>发布旅行攻略</h3>
-          <button class="close-btn" @click="toggleModal">✕</button>
+          <button class="close-btn" @click="toggleModal"><span class="icon icon-close"></span></button>
         </div>
         
         <div class="form-section">
@@ -209,7 +249,7 @@ const closeDetail = () => {
           <label class="form-label">上传实拍照片/视频</label>
           <div class="upload-area">
             <div class="upload-placeholder">
-              <span class="upload-icon">📷</span>
+              <span class="icon icon-camera"></span>
               <p>点击或拖拽上传</p>
               <p class="upload-hint">支持 JPG、PNG、MP4 格式</p>
             </div>
@@ -223,45 +263,116 @@ const closeDetail = () => {
       </div>
     </div>
 
-    <div v-if="selectedGuide !== null" class="detail-modal" @click="closeDetail">
+    <div v-if="selectedGuideId !== null" class="detail-modal" @click="closeDetail">
       <div class="detail-content" @click.stop>
-        <button class="close-btn" @click="closeDetail">✕</button>
+        <button class="close-btn" @click="closeDetail"><span class="icon icon-close"></span></button>
         <div class="detail-header">
-          <h2>{{ guides.find(g => g.id === selectedGuide)?.title }}</h2>
+          <h2>{{ selectedGuide?.title }}</h2>
           <div class="detail-meta">
             <span class="detail-author">
-              {{ guides.find(g => g.id === selectedGuide)?.avatar }}
-              {{ guides.find(g => g.id === selectedGuide)?.author }}
+              {{ selectedGuide?.avatar }}
+              {{ selectedGuide?.author }}
             </span>
-            <span class="detail-time">{{ guides.find(g => g.id === selectedGuide)?.createdAt }}</span>
+            <span class="detail-time">{{ selectedGuide?.createdAt }}</span>
           </div>
         </div>
         <img 
           class="detail-image" 
-          :src="guides.find(g => g.id === selectedGuide)?.image" 
-          :alt="guides.find(g => g.id === selectedGuide)?.title" 
+          :src="selectedGuide?.image" 
+          :alt="selectedGuide?.title" 
         />
         <div class="detail-body">
           <div class="detail-section">
-            <h4>📍 目的地</h4>
-            <p>{{ guides.find(g => g.id === selectedGuide)?.destination }}</p>
+            <h4><span class="icon icon-location"></span> 目的地</h4>
+            <p>{{ selectedGuide?.destination }}</p>
           </div>
 
           <div class="detail-section">
-            <h4>📝 攻略内容</h4>
-            <p>{{ guides.find(g => g.id === selectedGuide)?.description }}</p>
+            <h4><span class="icon icon-guide"></span> 攻略内容</h4>
+            <p>{{ selectedGuide?.description }}</p>
           </div>
 
-          <div v-if="guides.find(g => g.id === selectedGuide)?.hasCompanionInvite" class="companion-section">
-            <h4>👥 同行邀约</h4>
+          <div v-if="selectedGuide?.routePlanning" class="detail-section">
+            <h4><span class="icon icon-map"></span> 路线规划</h4>
+            <p>{{ selectedGuide.routePlanning }}</p>
+          </div>
+
+          <div v-if="selectedGuide?.accommodation" class="detail-section">
+            <h4><span class="icon icon-home"></span> 住宿推荐</h4>
+            <p>{{ selectedGuide.accommodation }}</p>
+          </div>
+
+          <div v-if="selectedGuide?.tips" class="detail-section">
+            <h4><span class="icon icon-warning"></span> 避坑指南</h4>
+            <p>{{ selectedGuide.tips }}</p>
+          </div>
+
+          <div v-if="selectedGuide?.hasCompanionInvite" class="companion-section">
+            <h4><span class="icon icon-group"></span> 同行邀约</h4>
             <p>作者正在寻找同好一起前往，点击下方按钮联系TA</p>
-            <button class="companion-btn">发起同行邀约</button>
+            <button class="companion-btn" @click="handleShareCompanion($event)">
+              <span v-if="!shareSuccess"><span class="icon icon-share"></span> 分享邀请</span>
+              <span v-else><span class="icon icon-check"></span> 已复制到剪贴板</span>
+            </button>
+          </div>
+
+          <div v-if="selectedGuide?.commentList && selectedGuide.commentList.length > 0" class="detail-section comments-section">
+            <h4><span class="icon icon-comment"></span> 评论 ({{ selectedGuide.commentList.length }})</h4>
+            <div class="comments-list">
+              <div 
+                v-for="comment in selectedGuide.commentList" 
+                :key="comment.id"
+                class="comment-item"
+              >
+                <div class="comment-header">
+                  <span class="comment-author">
+                    <span class="icon icon-user"></span> {{ comment.author }}
+                  </span>
+                  <span class="comment-time">{{ comment.createdAt }}</span>
+                </div>
+                <p class="comment-content">{{ comment.content }}</p>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="showCommentInput" class="comment-input-section">
+            <textarea 
+              v-model="newComment"
+              class="comment-input"
+              placeholder="写下你的评论..."
+              rows="2"
+              @click.stop
+            ></textarea>
+            <div class="comment-actions">
+              <button class="comment-cancel" @click="showCommentInput = false">取消</button>
+              <button class="comment-submit" @click="submitComment($event)" :disabled="!newComment.trim()">发送</button>
+            </div>
           </div>
         </div>
         <div class="detail-footer">
-          <button class="like-btn">❤️ {{ guides.find(g => g.id === selectedGuide)?.likes }} 点赞</button>
-          <button class="comment-btn">💬 {{ guides.find(g => g.id === selectedGuide)?.comments }} 评论</button>
-          <button class="collect-btn">⭐ 收藏</button>
+          <button 
+            class="like-btn" 
+            :class="{ active: selectedGuide?.isLiked }"
+            @click="handleLike($event)"
+          >
+            <span class="icon" :class="selectedGuide?.isLiked ? 'icon-heart heart-active' : 'icon-heart'"></span>
+            {{ selectedGuide?.likes }} 点赞
+          </button>
+          <button 
+            class="comment-btn"
+            @click="toggleCommentInput($event)"
+          >
+            <span class="icon icon-comment"></span>
+            {{ selectedGuide?.comments }} 评论
+          </button>
+          <button 
+            class="collect-btn"
+            :class="{ active: selectedGuide?.isFavorited }"
+            @click="handleFavorite($event)"
+          >
+            <span class="icon" :class="selectedGuide?.isFavorited ? 'icon-star star-active' : 'icon-star'"></span>
+            {{ selectedGuide?.isFavorited ? '已收藏' : '收藏' }}
+          </button>
         </div>
       </div>
     </div>
@@ -298,6 +409,9 @@ const closeDetail = () => {
   font-weight: 500;
   cursor: pointer;
   transition: background 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .create-btn:hover {
@@ -347,6 +461,19 @@ const closeDetail = () => {
   border-radius: 16px;
   font-size: 12px;
   font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.favorite-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 12px;
 }
 
 .guide-content {
@@ -367,6 +494,12 @@ const closeDetail = () => {
   margin-bottom: 12px;
   font-size: 12px;
   color: #999;
+}
+
+.guide-destination {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .guide-desc {
@@ -406,6 +539,13 @@ const closeDetail = () => {
 .stat {
   font-size: 12px;
   color: #999;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat.liked {
+  color: #ef4444;
 }
 
 .create-modal {
@@ -456,6 +596,9 @@ const closeDetail = () => {
   font-size: 16px;
   cursor: pointer;
   transition: background 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .close-btn:hover {
@@ -538,7 +681,7 @@ const closeDetail = () => {
   color: #999;
 }
 
-.upload-icon {
+.upload-placeholder .icon {
   font-size: 40px;
   display: block;
   margin-bottom: 8px;
@@ -674,6 +817,9 @@ const closeDetail = () => {
   font-weight: 600;
   color: #333;
   margin: 0 0 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .detail-section p {
@@ -704,10 +850,117 @@ const closeDetail = () => {
   font-size: 14px;
   cursor: pointer;
   transition: background 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .companion-btn:hover {
   background: #ea580c;
+}
+
+.comments-section {
+  border-top: 1px solid #f0f0f0;
+  padding-top: 20px;
+  margin-top: 20px;
+}
+
+.comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comment-item {
+  background: #f9f9f9;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.comment-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.comment-author {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.comment-time {
+  font-size: 12px;
+  color: #999;
+}
+
+.comment-content {
+  font-size: 14px;
+  color: #666;
+  line-height: 1.5;
+}
+
+.comment-input-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.comment-input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 14px;
+  resize: none;
+  outline: none;
+  transition: border-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+.comment-input:focus {
+  border-color: #3b82f6;
+}
+
+.comment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.comment-cancel {
+  padding: 8px 16px;
+  border: none;
+  background: transparent;
+  color: #666;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.comment-submit {
+  padding: 8px 20px;
+  border: none;
+  border-radius: 6px;
+  background: #3b82f6;
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.comment-submit:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.comment-submit:disabled {
+  background: #93c5fd;
+  cursor: not-allowed;
 }
 
 .detail-footer {
@@ -729,6 +982,10 @@ const closeDetail = () => {
   font-size: 14px;
   cursor: pointer;
   transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 .like-btn:hover,
@@ -737,5 +994,17 @@ const closeDetail = () => {
   background: #f5f5f5;
   border-color: #3b82f6;
   color: #3b82f6;
+}
+
+.like-btn.active {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #ef4444;
+}
+
+.collect-btn.active {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #f59e0b;
 }
 </style>
